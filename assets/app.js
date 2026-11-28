@@ -18,9 +18,50 @@ eq(5, '行の順番に注意！', '1行目と2行目の正しい値、そして�
 eq(5, 'どっちの順番でもいい？', 'Aさん：23×10を先に計算。Bさん：23×4を先に計算。二人とも最後にたしたよ。', E('正しい人は？ {0}'), [3], ['たし算は順番を変えても答えが同じ。'], { note: '1 = Aさんだけ　2 = Bさんだけ　3 = 二人とも' });
 for (const [a, b] of [[12, 23], [21, 34], [16, 13], [24, 32], [47, 36], [68, 57], [35, 20], [40, 23], [99, 99]]) written(6, a, b);
 for (const [a, b] of [[123, 12], [23, 123], [24, 103], [24, 132]]) { const vals = String(b).split('').map((d, i) => Number(d) * 10 ** (String(b).length - i - 1)); let ans = []; let r = [`${a} × ${b}`]; r.push('= ' + vals.map((v, i) => `${a} × {${i}}`).join(' + ')); ans.push(...vals); r.push('= ' + vals.map((v, i) => `{${i + vals.length}}`).join(' + ')); ans.push(...vals.map(v => a * v)); r.push(`= {${ans.length}}`); ans.push(a * b); eq(7, '3けたでも同じしくみ', 'かける数を大きい位から分けよう。0の位も忘れずに。', r, ans, ['百、十、一の位に分けると今までと同じ。', 'それぞれの部分積を求めて全部たそう。']) }
-const key = 'kakesan-run-v2'; const fresh = () => ({ at: 0, done: [], attempts: {}, hints: {}, sound: false }); let state = fresh(); try { let t = JSON.parse(localStorage.getItem(key)); if (t && Array.isArray(t.done) && Number.isInteger(t.at) && t.at >= 0 && t.at < Q.length) state = { ...state, ...t } } catch { }; let solved = false, hintN = 0, lastCheer = -1, toastTimer, cheerTimer; const save = () => { try { localStorage.setItem(key, JSON.stringify(state)) } catch { } };
+const key = 'kakesan-run-v2';
+const emptyRecord = () => ({ done: [], attempts: {}, hints: {} });
+const fresh = () => ({ at: 0, ...emptyRecord(), sound: false, history: emptyRecord() });
+let state = fresh(); try { let t = JSON.parse(localStorage.getItem(key)); if (t && Array.isArray(t.done) && Number.isInteger(t.at) && t.at >= 0 && t.at < Q.length) state = { ...state, ...t } } catch { }; let solved = false, hintN = 0, lastCheer = -1, toastTimer, cheerTimer; const save = () => { try { localStorage.setItem(key, JSON.stringify(state)) } catch { } };
 function blank(i, digit = false, answer) { let el = document.createElement('input'); el.className = 'blank' + (!digit && String(answer).length >= 4 ? ' wide' : ''); el.type = 'text'; el.inputMode = 'numeric'; el.autocomplete = 'off'; el.setAttribute('aria-label', `空欄 ${i + 1}`); el.dataset.i = i; if (digit) { el.maxLength = 1; el.dataset.digit = '1' } el.addEventListener('input', () => { el.value = el.value.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 65296)).replace(/\D/g, '').slice(0, digit ? 1 : 7); el.classList.remove('bad', 'good'); if (digit && el.value) { let all = fields(), n = all.indexOf(el); if (all[n + 1]) all[n + 1].focus() } }); return el }
 function fields() { return [...$('work').querySelectorAll('input')].sort((a, b) => +a.dataset.i - +b.dataset.i) }
+
+$('work').addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const horizontal = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+    const vertical = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+    if (!horizontal && !vertical) return;
+
+    const inputs = fields().filter(input => !input.disabled);
+    const index = inputs.indexOf(event.target);
+    if (index === -1) return;
+
+    const source = event.target.getBoundingClientRect();
+    let target;
+    let nearestRow = Infinity;
+    let nearestColumn = Infinity;
+    for (const input of inputs) {
+        if (input === event.target) continue;
+        const rect = input.getBoundingClientRect();
+        const dx = (rect.left + rect.width / 2) - (source.left + source.width / 2);
+        const dy = (rect.top + rect.height / 2) - (source.top + source.height / 2);
+        const sameRow = Math.abs(dy) < Math.min(rect.height, source.height) / 2;
+        const column = horizontal ? dx * horizontal : Math.abs(dx);
+        const row = dy * vertical;
+        if (horizontal ? !sameRow || column <= 0 : sameRow || row <= 0) continue;
+        if (row < nearestRow || (row === nearestRow && column < nearestColumn)) {
+            target = input;
+            nearestRow = row;
+            nearestColumn = column;
+        }
+    }
+
+    // Let horizontal keys continue in answer order when the layout wraps.
+    if (!target && horizontal) target = inputs[index + horizontal];
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+});
+
 function addEq(row, root, answers) { let r = document.createElement('div'); r.className = 'eq'; for (let part of row.split(/(\{\d+\})/)) { let m = part.match(/^\{(\d+)\}$/); if (m) r.append(blank(+m[1], false, answers[+m[1]])); else if (part) { let span = document.createElement('span'); span.textContent = part; r.append(span) } } root.append(r) }
 function showWritten(q, root) { let w = q.written; let box = document.createElement('div'); box.className = 'written'; box.style.setProperty('--cols', w.cols); function row(items, symbol = '', line = false) { let r = document.createElement('div'); r.className = 'wrow' + (line ? ' line' : ''); let a = document.createElement('span'); a.className = 'symbol'; a.textContent = symbol; r.append(a); for (let j = 0; j < w.cols - items.length; j++)r.append(document.createElement('span')); for (let it of items) { if (it instanceof HTMLElement) r.append(it); else { let d = document.createElement('span'); d.className = 'digit'; d.textContent = it; r.append(d) } } box.append(r) } let places = ['一', '十', '百', '千', '万', '十万'].slice(0, w.cols).reverse().map(x => { let t = document.createElement('span'); t.className = 'place'; t.textContent = x + 'の位'; return t }); row(places); row(String(w.a).split('')); row(String(w.b).split(''), '×'); w.wr.forEach((r, i) => { let items = r.inds.map(n => blank(n, true)); for (let j = 0; j < r.shift; j++) { let zero = document.createElement('span'); zero.className = 'fixed'; zero.textContent = '0'; zero.title = '位をそろえるための0'; items.push(zero) } if (r.label) { let label = document.createElement('div'); label.className = 'wlabel'; label.textContent = r.label; box.append(label) } row(items, i === w.wr.length - 1 && i > 0 ? '+' : '', i === 0) }); row(w.final.map(n => blank(n, true)), '', true); root.append(box); let tip = document.createElement('p'); tip.className = 'prompt'; tip.textContent = 'うすい0は位をそろえる目印。学校の筆算では省略してもいいよ。'; root.append(tip) }
 const stageItems = stages.map((_, stage) => Q.flatMap((q, i) => q.s === stage ? [i] : []));
@@ -85,9 +126,25 @@ $('form').addEventListener('submit', e => { e.preventDefault(); if (solved) retu
 $('next').onclick = () => { if (!solved) return; if (state.done.length === Q.length) { finish(); return } let n = Q.findIndex((q, j) => j > state.at && !state.done.includes(j)); if (n < 0) n = Q.findIndex((q, j) => !state.done.includes(j)); state.at = n; save(); render() }; $('hintBtn').onclick = () => { let q = Q[state.at]; state.hints[state.at] = (state.hints[state.at] || 0) + 1; save(); $('hint').hidden = false; $('hint').textContent = 'ヒント：' + q.hints[Math.min(hintN, q.hints.length - 1)]; hintN++ };
 function finish() { $('form').hidden = true; $('eyebrow').hidden = $('questionTitle').hidden = $('prompt').hidden = true; if ($('panel').querySelector('.finishpanel')) return; let box = document.createElement('div'); box.className = 'finishpanel'; box.innerHTML = '<strong>🏁 ゴール！</strong><h2>駆け算クリア！</h2><p>38問、最後まで考えぬいたね。<br>かけ算のしくみを自分の力で見つけたよ！</p><div class="actions"><button id="finishReport" class="outline">学習記録</button><button id="again" class="primary">もう一度走る</button></div>'; $('panel').append(box); $('finishReport').onclick = report; $('again').onclick = resetConfirm; progress() }
 function dialog(content) { $('dialogBody').innerHTML = content; if (!$('dialog').open) $('dialog').showModal() }
+function learningRecord() {
+    const record = {
+        done: [...new Set([...state.history.done, ...state.done])],
+        attempts: {},
+        hints: {}
+    };
+    for (const field of ['attempts', 'hints']) {
+        record[field] = { ...state.history[field] };
+        for (const [i, count] of Object.entries(state[field])) {
+            record[field][i] = (record[field][i] || 0) + count;
+        }
+    }
+    return record;
+}
+
 function reviewQuestions() {
+    const record = learningRecord();
     const answered = Q.map((q, i) => ({ q, i }))
-        .filter(({ i }) => state.done.includes(i) || state.attempts[i] > 0);
+        .filter(({ i }) => record.done.includes(i) || record.attempts[i] > 0);
 
     if (!answered.length) {
         dialog('<h2>もんだいを見直す</h2><p>答え合わせをしたもんだいが、ここに表示されるよ。</p>');
@@ -99,7 +156,7 @@ function reviewQuestions() {
     for (const { q, i } of answered) {
         const item = document.createElement('details');
         const summary = document.createElement('summary');
-        summary.textContent = `第${i + 1}問　${q.title}（${state.done.includes(i) ? '正解済み' : '挑戦済み'}）`;
+        summary.textContent = `第${i + 1}問　${q.title}（${record.done.includes(i) ? '正解済み' : '挑戦済み'}）`;
         const prompt = document.createElement('p');
         prompt.className = 'prompt';
         prompt.textContent = q.prompt;
@@ -116,8 +173,28 @@ function reviewQuestions() {
         history.append(item);
     }
 }
-function report() { let rows = stages.map((s, i) => { let ids = Q.map((q, j) => q.s === i ? j : -1).filter(j => j >= 0); let d = ids.filter(j => state.done.includes(j)).length; let retry = ids.reduce((a, j) => a + (state.attempts[j] || 0), 0); let hint = ids.reduce((a, j) => a + (state.hints[j] || 0), 0); return `<tr><td>${s}</td><td>${d}/${ids.length}</td><td>${retry}</td><td>${hint}</td></tr>` }).join(''); let review = Q.map((q, i) => state.attempts[i] || state.hints[i] ? `第${i + 1}問（${q.title}）` : '').filter(Boolean).join('、'); dialog(`<h2>学習記録</h2><p>まちがいは学ぶ場所を見つけるための情報です。</p><table class="report"><thead><tr><th>ステージ</th><th>正解済</th><th>再挑戦</th><th>ヒント</th></tr></thead><tbody>${rows}</tbody></table><p>見直し候補：${review || 'まだありません。'}</p><p>记录只保存在当前浏览器。错误次数与提示使用次数并不等同于能力水平。</p>`) }
-function resetConfirm() { dialog('<h2>1問目からやり直す？</h2><p>今の学習記録は消えます。</p><button id="confirmReset" class="primary">記録を消してスタート</button>'); $('confirmReset').onclick = () => { let sound = state.sound; state = fresh(); state.sound = sound; save(); $('dialog').close(); render() } }
+function report() {
+    const record = learningRecord();
+    const rows = stageItems.map((ids, stage) => {
+        const correct = ids.filter(i => record.done.includes(i)).length;
+        const retries = ids.reduce((sum, i) => sum + (record.attempts[i] || 0), 0);
+        const hints = ids.reduce((sum, i) => sum + (record.hints[i] || 0), 0);
+        return `<tr><td>${stages[stage]}</td><td>${correct}/${ids.length}</td><td>${retries}</td><td>${hints}</td></tr>`;
+    }).join('');
+    const review = Q.flatMap((q, i) =>
+        record.attempts[i] || record.hints[i] ? [`第${i + 1}問（${q.title}）`] : []
+    ).join('、');
+    dialog(`<h2>学習記録</h2><p>これまでの挑戦をまとめた記録です。</p><table class="report"><thead><tr><th>ステージ</th><th>正解済</th><th>再挑戦</th><th>ヒント</th></tr></thead><tbody>${rows}</tbody></table><p>見直し候補：${review || 'まだありません。'}</p><p>记录只保存在当前浏览器。错误次数与提示使用次数并不等同于能力水平。</p>`);
+}
+function resetConfirm() {
+    dialog('<h2>1問目からやり直す？</h2><p>これまでの学習記録を残して、1問目から始めるよ。</p><button id="confirmReset" class="primary">やり直す</button>');
+    $('confirmReset').onclick = () => {
+        state = { ...fresh(), sound: state.sound, history: learningRecord() };
+        save();
+        $('dialog').close();
+        render();
+    };
+}
 $('restart').onclick = resetConfirm;
 $('reviewQuestions').onclick = reviewQuestions;
 $('review').onclick = report; $('parents').onclick = () => { dialog('<h2>保護者の方へ</h2><p>全38問・8段階。まず位値、次に分配律、面積モデル、筆算、誤り発見、3桁への転移を学びます。正解まで何度でも挑戦できます。時間制限・減点はありません。</p><p>建议每天10～15分钟。遇到笔算错误时，请让孩子解释这一行实际乘以几。竖式中的浅色0是位值支架，可在学校格式中省略。</p><div class="actions"><button id="parentReport" class="outline">学習記録</button><button id="parentReset" class="outline">最初から</button></div>'); $('parentReport').onclick = report; $('parentReset').onclick = resetConfirm }; $('closeDialog').onclick = () => $('dialog').close(); function soundLabel() { $('sound').textContent = '音 ' + (state.sound ? 'ON' : 'OFF'); $('sound').setAttribute('aria-pressed', state.sound) } $('sound').onclick = () => { state.sound = !state.sound; save(); soundLabel(); if (state.sound) play(true) }; soundLabel(); render();
