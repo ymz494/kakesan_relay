@@ -69,7 +69,11 @@ function render() {
     clearTimeout(cheerTimer); clearTimeout(toastTimer); $('cheer').setAttribute('hidden', ''); $('burst').hidden = true; const q = Q[state.at]; solved = false; hintN = 0; $('eyebrow').textContent = `ステージ ${q.s + 1} / ${stages.length}　・　第 ${state.at + 1} 問`; $('questionTitle').textContent = q.title; $('prompt').textContent = q.prompt; $('work').replaceChildren(); $('feedback').textContent = ''; $('feedback').className = 'feedback'; $('hint').hidden = true; $('check').hidden = false; $('next').hidden = true; $('hintBtn').disabled = false; $('form').hidden = false; let old = $('panel').querySelector('.finishpanel'); if (old) old.remove(); $('eyebrow').hidden = $('questionTitle').hidden = $('prompt').hidden = false;
     renderWork(q, $('work'));
     progress();
-    if (state.done.length === Q.length) finish();
+    if (state.done.length === Q.length) {
+        finish();
+        return;
+    }
+    fields()[0]?.focus();
 }
 function renderWork(q, root) {
     if (q.example) { let ex = document.createElement('div'); ex.className = 'example'; ex.textContent = q.example; root.append(ex) } if (q.note) { let note = document.createElement('p'); note.className = 'prompt'; note.textContent = q.note; root.append(note) } if (q.area) { let [x, y, u, v] = q.area, g = document.createElement('div'); g.className = 'area';['', x, y, u, 0, 1, v, 2, 3].forEach((n, i) => { let t = document.createElement('div'); if ([4, 5, 7, 8].includes(i)) { t.className = 'tile'; let factors = [[x, u], [y, u], [x, v], [y, v]][n]; let cap = document.createElement('span'); cap.textContent = factors.join(' × '); t.append(cap, blank(n, false, q.answers[n])) } else { t.className = 'axis'; t.textContent = n } g.append(t) }); root.append(g) } if (q.written) showWritten(q, root); let equations = document.createElement('div'); equations.className = 'equations'; q.rows.forEach(r => addEq(r, equations, q.answers)); root.append(equations);
