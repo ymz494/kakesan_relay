@@ -191,18 +191,24 @@ button.small {
 
 .progress {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    margin: 12px 1px 15px;
+    row-gap: 6px;
+    margin: 12px 0 5px;
     font-size: 13px;
-    font-weight: 800
+    font-weight: 800;
+    font-variant-numeric: tabular-nums
 }
 
 .progress .bar {
-    height: 10px;
+    flex-basis: 100%
+}
+
+.bar > span {
+    height: 6px;
     background: #dce2d8;
     border-radius: 20px;
-    flex: 1;
     overflow: hidden
 }
 
@@ -214,10 +220,14 @@ button.small {
     transition: width .45s
 }
 
+.bar,
 .stages {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 5px
+}
+
+.stages {
     margin-bottom: 13px
 }
 
@@ -532,6 +542,26 @@ button.small {
 .modal p {
     font-size: 14px;
     line-height: 1.6
+}
+
+.question-history {
+    display: grid;
+    gap: 8px;
+}
+
+.question-history details {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+}
+
+.question-history summary {
+    cursor: pointer;
+    font-weight: 750;
+}
+
+.question-history summary + p {
+    margin: 8px 0;
 }
 
 .report {
