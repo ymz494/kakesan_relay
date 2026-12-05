@@ -112,10 +112,10 @@
             <div id="burst" class="burst" hidden>ナイス！ +1</div>
         </div>
         <div class="progress">
-            <span id="counter">正解済み 0 / 38問</span>
+            <span id="counter"></span>
             <span id="percent">0%</span>
             <div class="bar" id="stageProgress" role="progressbar" aria-label="全体の正解数" aria-valuemin="0"
-                aria-valuemax="38" aria-valuenow="0"></div>
+                aria-valuenow="0"></div>
         </div>
         <nav class="stages" id="stages" aria-label="ステージ"></nav>
         <section class="panel" id="panel">
@@ -134,13 +134,14 @@
         <div class="bottom"><span>ゆっくり考えて、自分のペースで。</span>
             <div class="controls"><button type="button" class="small outline"
                     id="reviewQuestions">もんだいを見直す</button><button type="button" class="small outline"
-                    id="restart">1問目からやり直す</button><button class="small outline" id="review">学習記録</button></div>
+                    id="restart">やり直す・問題を変える</button><button class="small outline" id="review">学習記録</button></div>
         </div>
     </main>
     <dialog class="modal" id="dialog">
         <div id="dialogBody"></div>
         <div class="actions"><button id="closeDialog" class="primary">とじる</button></div>
     </dialog>
+    <script src="assets/questions.js"></script>
     <script src="assets/app.js"></script>
 </body>
 
